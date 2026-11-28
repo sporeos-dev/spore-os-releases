@@ -11,8 +11,8 @@ from repositories import git, location, repositories, tracking_status
 def main() -> int:
     failures = 0
     for repository in repositories():
-        print(f"{location(repository)}: fetching")
-        result = git(repository, "fetch", "--all", "--prune")
+        print(f"{location(repository)}: fetching", flush=True)
+        result = git(repository, "fetch", "--all", "--prune", "--progress", stream=True)
         if result.returncode:
             message = result.stderr.strip() or "git fetch failed"
             print(f"{location(repository)}: error: {message}", file=sys.stderr)
@@ -26,13 +26,14 @@ def main() -> int:
             failures += 1
             continue
         if tracking is None:
-            print(f"{location(repository)}: fetched (detached HEAD)")
+            print(f"{location(repository)}: fetched (detached HEAD)", flush=True)
         elif tracking.upstream == "—":
-            print(f"{location(repository)}: fetched (no upstream)")
+            print(f"{location(repository)}: fetched (no upstream)", flush=True)
         else:
             print(
                 f"{location(repository)}: fetched "
-                f"(ahead {tracking.ahead}, behind {tracking.behind})"
+                f"(ahead {tracking.ahead}, behind {tracking.behind})",
+                flush=True,
             )
     return 1 if failures else 0
 

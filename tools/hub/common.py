@@ -124,8 +124,8 @@ def write_flat_yaml(path: Path, values: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------- git
 
-def run_git(repository: Path, *arguments: str) -> str:
-    result = git(repository, *arguments)
+def run_git(repository: Path, *arguments: str, stream: bool = False) -> str:
+    result = git(repository, *arguments, stream=stream)
     if result.returncode:
         message = result.stderr.strip() or result.stdout.strip() or "failed"
         raise ReleaseError(f"{repository.name}: git {' '.join(arguments)}: {message}")
@@ -146,7 +146,11 @@ def dirty_paths(repository: Path) -> set[str]:
 def commit_and_push(repository: Path, paths: list[str], message: str) -> None:
     run_git(repository, "add", "--", *paths)
     run_git(repository, "commit", "-m", message, "-m", COAUTHOR)
-    run_git(repository, "push", "origin", run_git(repository, "branch", "--show-current"))
+    print(f"{repository.name}: pushing", flush=True)
+    run_git(
+        repository, "push", "--progress", "origin",
+        run_git(repository, "branch", "--show-current"), stream=True,
+    )
 
 
 def tag_commit(repository: Path, tag: str) -> str | None:
@@ -158,12 +162,13 @@ def gate_repositories(fetch: bool) -> None:
     """Every component must be clean, on a branch, and fully in sync with its upstream."""
     problems: list[str] = []
     for name in (*COMPONENTS, REPOSITORY_ROOT.name):
+        print(f"{name}: {'fetching and checking' if fetch else 'checking'}", flush=True)
         repository = SIBLING_ROOT / name
         if not (repository / ".git").exists():
             problems.append(f"{name}: repository not found at {repository}")
             continue
         if fetch:
-            result = git(repository, "fetch", "--all", "--prune", "--tags")
+            result = git(repository, "fetch", "--all", "--prune", "--tags", "--progress", stream=True)
             if result.returncode:
                 problems.append(f"{name}: fetch failed: {result.stderr.strip()}")
                 continue

@@ -60,7 +60,7 @@ def main() -> int:
 	failures: list[tuple[str, list[str]]] = []
 	for check, message, arguments in CHECKS:
 		command = [go, *arguments[1:]]
-		print(f"\n=====> [{root}] {message}\n")
+		print(f"\n=====> [{root}] {message}\n", flush=True)
 		try:
 			subprocess.run(command, cwd=root, check=True)
 		except (OSError, subprocess.CalledProcessError):

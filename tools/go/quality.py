@@ -81,7 +81,7 @@ def main() -> int:
 
 	failures: list[tuple[str, list[str]]] = []
 	for check, command in commands:
-		print(f"\n=====> [{root}] Running {check}...\n")
+		print(f"\n=====> [{root}] Running {check}...\n", flush=True)
 		try:
 			subprocess.run(command, cwd=root, check=True, env=environment)
 		except (OSError, subprocess.CalledProcessError):

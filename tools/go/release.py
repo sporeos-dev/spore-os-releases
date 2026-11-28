@@ -12,6 +12,9 @@ import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from streaming import run_streamed
+
 
 RELEASE_TRUST = "standard"
 SUBPROCESS_TIMEOUT_SECONDS = 30
@@ -366,17 +369,20 @@ def create_archive(output_directory: Path, executable: Path) -> Path:
 	return archive
 
 
-def run_git(root: Path, *arguments: str) -> str:
+def run_git(root: Path, *arguments: str, stream: bool = False) -> str:
 	try:
-		result = subprocess.run(
-			["git", *arguments],
-			cwd=root,
-			check=True,
-			capture_output=True,
-			text=True,
-			timeout=SUBPROCESS_TIMEOUT_SECONDS,
-			env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-		)
+		command = ["git", *arguments]
+		environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+		if stream:
+			result = run_streamed(
+				command, cwd=root, env=environment, timeout=SUBPROCESS_TIMEOUT_SECONDS
+			)
+			result.check_returncode()
+		else:
+			result = subprocess.run(
+				command, cwd=root, check=True, capture_output=True, text=True,
+				timeout=SUBPROCESS_TIMEOUT_SECONDS, env=environment,
+			)
 	except subprocess.TimeoutExpired as error:
 		raise RuntimeError(
 			f"git {' '.join(arguments)} timed out after "
@@ -443,10 +449,11 @@ def commit_and_push_release(
 	run_git(repository, "tag", "-a", tag, "-m", f"Release {tag}")
 	print(
 		"Authenticating with GitHub to push the product branch "
-		f"and release tag {tag}."
+		f"and release tag {tag}.",
+		flush=True,
 	)
-	run_git(repository, "push", "origin", branch)
-	run_git(repository, "push", "origin", tag)
+	run_git(repository, "push", "--progress", "origin", branch, stream=True)
+	run_git(repository, "push", "--progress", "origin", tag, stream=True)
 	return tag
 
 
@@ -474,6 +481,7 @@ def main() -> int:
 		print(error, file=sys.stderr)
 		return 2
 
+	print("Checking Git worktree.", flush=True)
 	try:
 		ensure_clean_worktree(root)
 	except (OSError, RuntimeError, ValueError) as error:
@@ -489,14 +497,14 @@ def main() -> int:
 	output_directory = root.parent / "dist"
 	output_directory.mkdir(parents=True, exist_ok=True)
 
-	print("Release Script")
-	print(f"cwd: {root}")
-	print(f"output directory: {output_directory}")
-	print(f"manifest: {manifest}")
-	print(f"executable: {executable}")
-	print(f"catalog: {catalog}")
-	print(f"context: {context}")
-	print(f"manifest version: {version}")
+	print("Release Script", flush=True)
+	print(f"cwd: {root}", flush=True)
+	print(f"output directory: {output_directory}", flush=True)
+	print(f"manifest: {manifest}", flush=True)
+	print(f"executable: {executable}", flush=True)
+	print(f"catalog: {catalog}", flush=True)
+	print(f"context: {context}", flush=True)
+	print(f"manifest version: {version}", flush=True)
 
 	try:
 		metadata = manifest_metadata(manifest)
@@ -529,14 +537,14 @@ def main() -> int:
 			file=sys.stderr,
 		)
 		return 1
-	print(f"Created release manifest: {release_manifest}")
+	print(f"Created release manifest: {release_manifest}", flush=True)
 
 	try:
 		platform_catalog = write_platform_catalog(root, executable, version)
 	except (OSError, UnicodeError, ValueError) as error:
 		print(f"Failed to create platform catalog: {error}", file=sys.stderr)
 		return 1
-	print(f"Wrote executable checksum to {platform_catalog}")
+	print(f"Wrote executable checksum to {platform_catalog}", flush=True)
 
 	try:
 		output_catalog = combine_catalogs(
@@ -549,7 +557,7 @@ def main() -> int:
 	except (OSError, UnicodeError, ValueError) as error:
 		print(f"Failed to create combined catalog: {error}", file=sys.stderr)
 		return 1
-	print(f"Wrote combined catalog to {output_catalog}")
+	print(f"Wrote combined catalog to {output_catalog}", flush=True)
 
 	try:
 		store_catalog = update_store_catalog(
@@ -560,14 +568,14 @@ def main() -> int:
 	except (OSError, UnicodeError, ValueError) as error:
 		print(f"Failed to update store catalog: {error}", file=sys.stderr)
 		return 1
-	print(f"Updated store catalog: {store_catalog}")
+	print(f"Updated store catalog: {store_catalog}", flush=True)
 
 	try:
 		store_manifest = copy_manifest_to_store(store_catalog, release_manifest)
 	except OSError as error:
 		print(f"Failed to copy manifest to the store: {error}", file=sys.stderr)
 		return 1
-	print(f"Copied manifest to {store_manifest}")
+	print(f"Copied manifest to {store_manifest}", flush=True)
 
 	destination = output_directory / executable.name
 	try:
@@ -575,14 +583,14 @@ def main() -> int:
 	except OSError as error:
 		print(f"Failed to copy executable to {destination}: {error}", file=sys.stderr)
 		return 1
-	print(f"Copied {executable} to {destination}")
+	print(f"Copied {executable} to {destination}", flush=True)
 
 	try:
 		archive = create_archive(output_directory, executable)
 	except OSError as error:
 		print(f"Failed to create release archive: {error}", file=sys.stderr)
 		return 1
-	print(f"Created release archive: {archive}")
+	print(f"Created release archive: {archive}", flush=True)
 
 	try:
 		tag = commit_and_push_release(
@@ -595,7 +603,7 @@ def main() -> int:
 	except (OSError, RuntimeError, ValueError) as error:
 		print(f"Failed to commit and push release: {error}", file=sys.stderr)
 		return 1
-	print(f"Committed and pushed release tag: {tag}")
+	print(f"Committed and pushed release tag: {tag}", flush=True)
 
 	print(
 		f"\nReleased version {version} on "

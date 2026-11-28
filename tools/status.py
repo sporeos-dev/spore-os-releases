@@ -59,6 +59,7 @@ def main() -> int:
         tuple[Path, ChangeSummary, TrackingStatus | None]
     ] = []
     for repository in repository_paths:
+        print(f"{location(repository)}: scanning", flush=True)
         try:
             summary = repository_changes(repository)
             tracking = tracking_status(repository)

@@ -16,6 +16,7 @@ import common
 from common import (
     COMPONENTS, DIST, NOTES, RELEASES_SLUG, REPOSITORY_ROOT, SIBLING_ROOT, STATE, ReleaseError,
 )
+from streaming import run_streamed
 
 
 def load_release() -> dict[str, str]:
@@ -38,6 +39,7 @@ def verify_sources(state: dict[str, str]) -> list[str]:
     tag = f"v{state['version']}"
     untagged: list[str] = []
     for name in COMPONENTS:
+        print(f"{name}: verifying release source", flush=True)
         repository = SIBLING_ROOT / name
         head = common.head(repository)
         if head != state[f"commit-{name}"]:
@@ -53,12 +55,14 @@ def tag_components(names: list[str], version: str) -> None:
     for name in names:
         repository = SIBLING_ROOT / name
         common.run_git(repository, "tag", "-a", tag, "-m", f"Spore OS {tag}")
-        common.run_git(repository, "push", "origin", tag)
-        print(f"Tagged {name} {tag}")
+        print(f"Pushing {name} {tag}", flush=True)
+        common.run_git(repository, "push", "--progress", "origin", tag, stream=True)
+        print(f"Tagged {name} {tag}", flush=True)
 
 
 def gh(*arguments: str, check: bool = True) -> int:
-    result = common.run([common.github_cli(), *arguments], capture_output=True)
+    command = [common.github_cli(), *arguments]
+    result = run_streamed(command) if check else common.run(command, capture_output=True)
     if check and result.returncode:
         raise ReleaseError(f"gh {' '.join(arguments[:2])} failed: {result.stderr.strip() or result.stdout.strip()}")
     return result.returncode
@@ -76,6 +80,7 @@ def publish_github_release(state: dict[str, str], body: str, checksums: Path) ->
     flags = ["--repo", RELEASES_SLUG, "--title", tag, "--notes", body]
     if STATE != "stable":
         flags.append("--prerelease")
+    print(f"Publishing GitHub release {tag}", flush=True)
     if gh("release", "view", tag, "--repo", RELEASES_SLUG, check=False) == 0:
         gh("release", "edit", tag, *flags)
         gh("release", "upload", tag, *assets, "--repo", RELEASES_SLUG, "--clobber")
@@ -129,6 +134,7 @@ release_line = common.release_line
 
 def main() -> int:
     try:
+        print("Validating prepared release", flush=True)
         state = load_release()
         version = state["version"]
         common.gate_repositories(fetch=True)
@@ -138,6 +144,7 @@ def main() -> int:
         body_release = dict(release)
         body = common.render_release_body(body_release)
         checksums = write_checksums(release)
+        print("Checking GitHub CLI authentication", flush=True)
         gh("auth", "status")
 
         tag_components(untagged, version)

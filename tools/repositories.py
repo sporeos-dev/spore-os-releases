@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import subprocess
 
+from streaming import run_streamed
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SIBLING_ROOT = REPOSITORY_ROOT.parent
@@ -41,9 +43,14 @@ def location(repository: Path) -> str:
     return str(Path("..") / repository.name)
 
 
-def git(repository: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+def git(
+    repository: Path, *arguments: str, stream: bool = False
+) -> subprocess.CompletedProcess[str]:
+    command = ["git", "-C", str(repository), *arguments]
+    if stream:
+        return run_streamed(command)
     return subprocess.run(
-        ["git", "-C", str(repository), *arguments],
+        command,
         capture_output=True,
         text=True,
         check=False,

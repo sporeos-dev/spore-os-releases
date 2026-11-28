@@ -11,6 +11,9 @@ import subprocess
 import sys
 from zipfile import BadZipFile, ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from streaming import run_streamed
+
 
 FOUNDRY_REPOSITORY = "sporeos-dev/foundry-releases"
 SUBPROCESS_TIMEOUT_SECONDS = 30
@@ -192,17 +195,20 @@ def store_catalog_path() -> Path:
 	return Path(__file__).resolve().parents[2].parent / "spore-store" / "store" / "catalog.yaml"
 
 
-def run_git(root: Path, *arguments: str) -> str:
+def run_git(root: Path, *arguments: str, stream: bool = False) -> str:
 	try:
-		result = subprocess.run(
-			["git", *arguments],
-			cwd=root,
-			check=True,
-			capture_output=True,
-			text=True,
-			timeout=SUBPROCESS_TIMEOUT_SECONDS,
-			env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-		)
+		command = ["git", *arguments]
+		environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+		if stream:
+			result = run_streamed(
+				command, cwd=root, env=environment, timeout=SUBPROCESS_TIMEOUT_SECONDS
+			)
+			result.check_returncode()
+		else:
+			result = subprocess.run(
+				command, cwd=root, check=True, capture_output=True, text=True,
+				timeout=SUBPROCESS_TIMEOUT_SECONDS, env=environment,
+			)
 	except subprocess.TimeoutExpired as error:
 		raise RuntimeError(
 			f"git {' '.join(arguments)} timed out after "
@@ -391,14 +397,12 @@ def render_release_notes(
 def run_gh(*arguments: str) -> str:
 	gh = github_cli()
 	try:
-		result = subprocess.run(
+		result = run_streamed(
 			[gh, *arguments],
-			check=True,
-			capture_output=True,
-			text=True,
 			timeout=SUBPROCESS_TIMEOUT_SECONDS,
 			env={**os.environ, "GH_PROMPT_DISABLED": "1"},
 		)
+		result.check_returncode()
 	except subprocess.TimeoutExpired as error:
 		raise RuntimeError(
 			f"gh {' '.join(arguments)} timed out after "
@@ -477,7 +481,8 @@ def publish_foundry_release(
 
 	print(
 		"Authenticating with GitHub CLI to publish the asset to "
-		f"{FOUNDRY_REPOSITORY}."
+		f"{FOUNDRY_REPOSITORY}.",
+		flush=True,
 	)
 	if foundry_release_exists(tag):
 		arguments = [
@@ -556,9 +561,10 @@ def commit_and_push_store_release(
 	)
 	print(
 		"Authenticating with GitHub to push the published catalog "
-		"to the spore-store repository."
+		"to the spore-store repository.",
+		flush=True,
 	)
-	run_git(repository, "push", "origin", branch)
+	run_git(repository, "push", "--progress", "origin", branch, stream=True)
 
 
 def main() -> int:
@@ -571,6 +577,7 @@ def main() -> int:
 		if not catalog.is_file():
 			raise ValueError(f"The release catalog path is not a file: {catalog}")
 
+		print("Validating release artifacts and repositories.", flush=True)
 		metadata = manifest_metadata(manifest)
 		release_manifest = output_directory / manifest.name
 		if not release_manifest.is_file():
@@ -609,6 +616,7 @@ def main() -> int:
 		if not archive.is_file():
 			raise ValueError(f"The release archive path is not a file: {archive}")
 
+		print(f"Verifying release tag {tag}.", flush=True)
 		verify_tag(root, tag)
 		verify_archive(archive, release_manifest, executable, catalog)
 		store_catalog = store_catalog_path()
@@ -618,7 +626,8 @@ def main() -> int:
 		verify_store_manifest(store_manifest, release_manifest)
 		print(
 			"Checking GitHub CLI authentication before publishing the "
-			f"asset to {FOUNDRY_REPOSITORY}."
+			f"asset to {FOUNDRY_REPOSITORY}.",
+			flush=True,
 		)
 		verify_gh_authentication()
 
