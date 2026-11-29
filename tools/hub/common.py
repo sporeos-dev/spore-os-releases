@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from repositories import REPOSITORY_ROOT, SIBLING_ROOT, git, tracking_status  # noqa: E402
+from streaming import working  # noqa: E402
 
 COAUTHOR = "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 RELEASES_SLUG = "sporeos-dev/spore-os-releases"
@@ -146,7 +147,7 @@ def dirty_paths(repository: Path) -> set[str]:
 def commit_and_push(repository: Path, paths: list[str], message: str) -> None:
     run_git(repository, "add", "--", *paths)
     run_git(repository, "commit", "-m", message, "-m", COAUTHOR)
-    print(f"{repository.name}: pushing", flush=True)
+    working(f"{repository.name}: pushing")
     run_git(
         repository, "push", "--progress", "origin",
         run_git(repository, "branch", "--show-current"), stream=True,
@@ -162,7 +163,7 @@ def gate_repositories(fetch: bool) -> None:
     """Every component must be clean, on a branch, and fully in sync with its upstream."""
     problems: list[str] = []
     for name in (*COMPONENTS, REPOSITORY_ROOT.name):
-        print(f"{name}: {'fetching and checking' if fetch else 'checking'}", flush=True)
+        working(f"{name}: {'fetching and checking' if fetch else 'checking'}")
         repository = SIBLING_ROOT / name
         if not (repository / ".git").exists():
             problems.append(f"{name}: repository not found at {repository}")

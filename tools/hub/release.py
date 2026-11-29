@@ -22,7 +22,7 @@ PROJECT_DIST = INSTALL / "dist"
 
 
 def banner(message: str) -> None:
-    print(f"\n=====> {message}\n", flush=True)
+    print(f"//=====> {message}", flush=True)
 
 
 def check_tags(version: str) -> None:
@@ -109,7 +109,7 @@ def main() -> int:
         current = common.manifest_version()
         version = common.next_patch(current)
         check_tags(version)
-        print(f"Version: {current} -> {version} (spored manifest is bumped after a successful build)", flush=True)
+        print(f"//Version: {current} -> {version} (spored manifest is bumped after a successful build)", flush=True)
 
         if not arguments.skip_checks:
             run_checks()
@@ -127,7 +127,7 @@ def main() -> int:
             raise
 
         common.commit_and_push(spore_os, [str(SPORED_MANIFEST)], common.release_subject(version))
-        print(f"Bumped spored to {version}; committed and pushed {common.head(spore_os)[:7]} in spore-os.", flush=True)
+        print(f"//Bumped spored to {version}; committed and pushed {common.head(spore_os)[:7]} in spore-os.", flush=True)
 
         common.write_flat_yaml(
             DIST / "release.yaml",

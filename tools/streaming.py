@@ -11,6 +11,11 @@ from threading import Thread
 from typing import BinaryIO, Mapping
 
 
+def working(message: str) -> None:
+    """Write progress that should remain in the live stream, not final output."""
+    print(f"//{message}", flush=True)
+
+
 def run_streamed(
     command: list[str],
     *,
@@ -35,7 +40,7 @@ def run_streamed(
             while chunk := os.read(source.fileno(), 8192):
                 captured.extend(chunk)
                 try:
-                    destination.write(chunk)
+                    destination.write(b"//" + chunk)
                     destination.flush()
                 except OSError as error:
                     errors.append(error)

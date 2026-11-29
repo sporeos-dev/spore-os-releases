@@ -12,7 +12,7 @@ import sys
 from zipfile import BadZipFile, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from streaming import run_streamed
+from streaming import run_streamed, working
 
 
 FOUNDRY_REPOSITORY = "sporeos-dev/foundry-releases"
@@ -577,7 +577,7 @@ def main() -> int:
 		if not catalog.is_file():
 			raise ValueError(f"The release catalog path is not a file: {catalog}")
 
-		print("Validating release artifacts and repositories.", flush=True)
+		working("Validating release artifacts and repositories.")
 		metadata = manifest_metadata(manifest)
 		release_manifest = output_directory / manifest.name
 		if not release_manifest.is_file():
@@ -616,7 +616,7 @@ def main() -> int:
 		if not archive.is_file():
 			raise ValueError(f"The release archive path is not a file: {archive}")
 
-		print(f"Verifying release tag {tag}.", flush=True)
+		working(f"Verifying release tag {tag}.")
 		verify_tag(root, tag)
 		verify_archive(archive, release_manifest, executable, catalog)
 		store_catalog = store_catalog_path()

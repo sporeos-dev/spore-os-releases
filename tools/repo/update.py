@@ -88,7 +88,7 @@ def main() -> int:
 		)
 		return 2
 
-	print(f"\n=====> Updating copyright headers in {root}\n", flush=True)
+	print(f"//=====> Updating copyright headers in {root}", flush=True)
 	try:
 		subprocess.run(
 			[addlicense, "-f", str(header), "-v", "."],

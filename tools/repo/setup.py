@@ -71,7 +71,7 @@ def main() -> int:
 	from setup_preamble_and_footer import setup_preamble_and_footer
 
 	setup = RepositorySetup(repository=root, license_name=license)
-	print(f"\n=====> Running repo-new automation for {root}\n", flush=True)
+	print(f"//=====> Running repo-new automation for {root}", flush=True)
 	setup_license(setup)
 	setup_preamble_and_footer(setup)
 
@@ -83,7 +83,7 @@ def main() -> int:
 		)
 		return 2
 
-	print(f"\n=====> Running repos-update automation from {root.parent}\n", flush=True)
+	print(f"//=====> Running repos-update automation from {root.parent}", flush=True)
 	try:
 		subprocess.run(
 			[sys.executable, "-u", REPOS_UPDATE_SCRIPT.name],

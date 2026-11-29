@@ -13,7 +13,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from streaming import run_streamed
+from streaming import run_streamed, working
 
 
 RELEASE_TRUST = "standard"
@@ -481,7 +481,7 @@ def main() -> int:
 		print(error, file=sys.stderr)
 		return 2
 
-	print("Checking Git worktree.", flush=True)
+	working("Checking Git worktree.")
 	try:
 		ensure_clean_worktree(root)
 	except (OSError, RuntimeError, ValueError) as error:
@@ -497,14 +497,14 @@ def main() -> int:
 	output_directory = root.parent / "dist"
 	output_directory.mkdir(parents=True, exist_ok=True)
 
-	print("Release Script", flush=True)
-	print(f"cwd: {root}", flush=True)
-	print(f"output directory: {output_directory}", flush=True)
-	print(f"manifest: {manifest}", flush=True)
-	print(f"executable: {executable}", flush=True)
-	print(f"catalog: {catalog}", flush=True)
-	print(f"context: {context}", flush=True)
-	print(f"manifest version: {version}", flush=True)
+	working("Release Script")
+	working(f"cwd: {root}")
+	working(f"output directory: {output_directory}")
+	working(f"manifest: {manifest}")
+	working(f"executable: {executable}")
+	working(f"catalog: {catalog}")
+	working(f"context: {context}")
+	working(f"manifest version: {version}")
 
 	try:
 		metadata = manifest_metadata(manifest)

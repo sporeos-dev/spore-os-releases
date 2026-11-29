@@ -6,15 +6,16 @@ from __future__ import annotations
 import sys
 
 from repositories import git, is_dirty, location, repositories, tracking_status
+from streaming import working
 
 
 def main() -> int:
     failures = 0
     for repository in repositories():
-        print(f"{location(repository)}: checking", flush=True)
+        working(f"{location(repository)}: checking")
         try:
             if is_dirty(repository):
-                print(f"{location(repository)}: skipped (dirty)", flush=True)
+                working(f"{location(repository)}: skipped (dirty)")
                 continue
             tracking = tracking_status(repository)
         except (OSError, RuntimeError) as error:
@@ -23,20 +24,20 @@ def main() -> int:
             continue
 
         if tracking is None:
-            print(f"{location(repository)}: skipped (detached HEAD)", flush=True)
+            working(f"{location(repository)}: skipped (detached HEAD)")
             continue
         if tracking.upstream == "—":
-            print(f"{location(repository)}: skipped (no upstream)", flush=True)
+            working(f"{location(repository)}: skipped (no upstream)")
             continue
 
-        print(f"{location(repository)}: pulling", flush=True)
+        working(f"{location(repository)}: pulling")
         result = git(repository, "pull", "--ff-only", "--progress", stream=True)
         if result.returncode:
             message = result.stderr.strip() or "git pull failed"
             print(f"{location(repository)}: error: {message}", file=sys.stderr)
             failures += 1
         else:
-            print(f"{location(repository)}: pulled", flush=True)
+            working(f"{location(repository)}: pulled")
     return 1 if failures else 0
 
 
